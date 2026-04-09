@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>智能门锁控制系统</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Microsoft YaHei', Arial, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+
+        .container {
+            background: white;
+            border-radius: 20px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+            padding: 40px;
+            max-width: 500px;
+            width: 100%;
+        }
+
+        h1 {
+            text-align: center;
+            color: #333;
+            margin-bottom: 30px;
+            font-size: 28px;
+        }
+
+        .status-card {
+            background: #f8f9fa;
+            border-radius: 15px;
+            padding: 25px;
+            margin-bottom: 30px;
+            text-align: center;
+        }
+
+        .lock-icon {
+            font-size: 80px;
+            margin-bottom: 15px;
+        }
+
+        .locked {
+            color: #dc3545;
+        }
+
+        .unlocked {
+            color: #28a745;
+        }
+
+        .status-text {
+            font-size: 20px;
+            color: #333;
+            font-weight: bold;
+            margin-bottom: 10px;
+        }
+
+        .update-time {
+            font-size: 12px;
+            color: #666;
+        }
+
+        .button-group {
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+        }
+
+        .btn {
+            padding: 15px 30px;
+            border: none;
+            border-radius: 10px;
+            font-size: 18px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            text-decoration: none;
+            display: inline-block;
+            text-align: center;
+        }
+
+        .btn-unlock {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+
+        .btn-unlock:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 20px rgba(102, 126, 234, 0.4);
+        }
+
+        .btn-unlock:active {
+            transform: translateY(0);
+        }
+
+        .btn-password {
+            background: #fff;
+            color: #667eea;
+            border: 2px solid #667eea;
+        }
+
+        .btn-password:hover {
+            background: #667eea;
+            color: white;
+            transform: translateY(-2px);
+            box-shadow: 0 10px 20px rgba(102, 126, 234, 0.2);
+        }
+
+        .message {
+            margin-top: 20px;
+            padding: 15px;
+            border-radius: 10px;
+            text-align: center;
+            display: none;
+        }
+
+        .message.success {
+            background: #d4edda;
+            color: #155724;
+            border: 1px solid #c3e6cb;
+            display: block;
+        }
+
+        .message.error {
+            background: #f8d7da;
+            color: #721c24;
+            border: 1px solid #f5c6cb;
+            display: block;
+        }
+
+        @keyframes pulse {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.05); }
+        }
+
+        .unlocking {
+            animation: pulse 0.5s ease-in-out;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🔐 智能门锁控制系统</h1>
+
+        <div class="status-card">
+            <div class="lock-icon {% if lock.is_locked %}locked{% else %}unlocked{% endif %}" id="lockIcon">
+                {% if lock.is_locked %}🔒{% else %}🔓{% endif %}
+            </div>
+            <div class="status-text" id="statusText">{{ lock.status_message }}</div>
+            <div class="update-time">最后更新: <span id="updateTime">{{ lock.last_update.strftime('%Y-%m-%d %H:%M:%S') }}</span></div>
+        </div>
+
+        <div class="button-group">
+            <button class="btn btn-unlock" id="unlockBtn" onclick="unlockDoor()">
+                🔓 直接开锁
+            </button>
+
+            <a href="/change_password_page" class="btn btn-password">
+                🔑 修改密码
+            </a>
+        </div>
+
+        <div class="message" id="message"></div>
+    </div>
+
+    <script>
+        function unlockDoor() {
+            const unlockBtn = document.getElementById('unlockBtn');
+            const message = document.getElementById('message');
+            const lockIcon = document.getElementById('lockIcon');
+            const statusText = document.getElementById('statusText');
+            const updateTime = document.getElementById('updateTime');
+
+            unlockBtn.disabled = true;
+            unlockBtn.textContent = '⏳ 开锁中...';
+
+            fetch('/unlock', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                }
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    message.className = 'message success';
+                    message.textContent = data.message;
+
+                    lockIcon.classList.remove('locked');
+                    lockIcon.classList.add('unlocked');
+                    lockIcon.textContent = '🔓';
+                    lockIcon.classList.add('unlocking');
+
+                    statusText.textContent = data.status_message;
+
+                    const now = new Date();
+                    updateTime.textContent = now.toLocaleString('zh-CN');
+
+                    setTimeout(() => {
+                        lockIcon.classList.remove('unlocking');
+                    }, 500);
+                } else {
+                    message.className = 'message error';
+                    message.textContent = '开锁失败';
+                }
+            })
+            .catch(error => {
+                message.className = 'message error';
+                message.textContent = '网络错误: ' + error;
+            })
+            .finally(() => {
+                unlockBtn.disabled = false;
+                unlockBtn.textContent = '🔓 直接开锁';
+            });
+        }
+
+        // 每5秒自动刷新状态（可选）
+        setInterval(() => {
+            location.reload();
+        }, 5000);
+    </script>
+</body>
+</html>
